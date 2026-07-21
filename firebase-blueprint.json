@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "product": {
+      "title": "Product",
+      "description": "An organic local farm product listed on the platform",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier of the product" },
+        "nameAr": { "type": "string", "maxLength": 200, "description": "Arabic name of the product" },
+        "nameEn": { "type": "string", "maxLength": 200, "description": "English name of the product" },
+        "price": { "type": "number", "description": "Price of the product in JOD/SAR" },
+        "category": { "type": "string", "enum": ["veg", "dairy", "honey", "oil", "dates"], "description": "Category key" },
+        "image": { "type": "string", "description": "URL to Unsplash image" },
+        "rating": { "type": "number", "description": "Average review rating" },
+        "reviewsCount": { "type": "number", "description": "Total number of reviews" },
+        "stock": { "type": "number", "description": "Current stock level" },
+        "supplierId": { "type": "string", "description": "Supplier ID" },
+        "supplierAr": { "type": "string", "description": "Supplier Arabic name" },
+        "supplierEn": { "type": "string", "description": "Supplier English name" },
+        "unitAr": { "type": "string", "description": "Unit Arabic" },
+        "unitEn": { "type": "string", "description": "Unit English" },
+        "descriptionAr": { "type": "string", "maxLength": 1000, "description": "Detailed description in Arabic" },
+        "descriptionEn": { "type": "string", "maxLength": 1000, "description": "Detailed description in English" },
+        "reviews": { "type": "array", "description": "Array of product reviews" }
+      },
+      "required": ["id", "nameAr", "nameEn", "price", "category", "image", "rating", "reviewsCount", "stock", "supplierId", "supplierAr", "supplierEn", "unitAr", "unitEn"]
+    },
+    "order": {
+      "title": "Order",
+      "description": "An order placed by a customer for fresh organic produce",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique order identifier" },
+        "date": { "type": "string", "description": "Date of order placement" },
+        "customerName": { "type": "string", "maxLength": 150, "description": "Customer name" },
+        "address": { "type": "string", "maxLength": 500, "description": "Delivery address" },
+        "paymentMethod": { "type": "string", "description": "Payment gateway/method" },
+        "total": { "type": "number", "description": "Total order amount" },
+        "status": { "type": "string", "enum": ["pending", "preparing", "on_way", "delivered"], "description": "Current tracking status" },
+        "items": { "type": "array", "description": "Items in the order" },
+        "trackingMilestones": { "type": "array", "description": "Milestones of order transit" },
+        "isRated": { "type": "boolean", "description": "Whether customer reviewed this order" }
+      },
+      "required": ["id", "date", "customerName", "address", "paymentMethod", "total", "status", "items", "trackingMilestones"]
+    },
+    "notification": {
+      "title": "Notification",
+      "description": "A system, stock, or status update notification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Notification unique ID" },
+        "titleAr": { "type": "string", "maxLength": 200, "description": "Arabic title" },
+        "titleEn": { "type": "string", "maxLength": 200, "description": "English title" },
+        "bodyAr": { "type": "string", "maxLength": 1000, "description": "Arabic body content" },
+        "bodyEn": { "type": "string", "maxLength": 1000, "description": "English body content" },
+        "time": { "type": "string", "description": "Display time" },
+        "type": { "type": "string", "enum": ["status", "stock", "system"], "description": "Notification type" },
+        "read": { "type": "boolean", "description": "Read status" }
+      },
+      "required": ["id", "titleAr", "titleEn", "bodyAr", "bodyEn", "time", "type", "read"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "product",
+      "description": "Collection of all local fresh organic items"
+    },
+    "/orders/{orderId}": {
+      "schema": "order",
+      "description": "Collection of placed buyer orders and dispatch tracking"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "notification",
+      "description": "Collection of system-wide notifications and alerts"
+    }
+  }
+}

@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Specific Validation Helpers ---
+    function isValidProduct(p) {
+      return p.id is string
+        && p.nameAr is string && p.nameAr.size() <= 200
+        && p.nameEn is string && p.nameEn.size() <= 200
+        && p.price is number && p.price >= 0
+        && p.category in ["veg", "dairy", "honey", "oil", "dates"]
+        && p.stock is number && p.stock >= 0
+        && p.supplierId is string
+        && p.supplierAr is string
+        && p.supplierEn is string;
+    }
+
+    function isValidOrder(o) {
+      return o.id is string
+        && o.date is string
+        && o.customerName is string && o.customerName.size() <= 150
+        && o.address is string && o.address.size() <= 500
+        && o.paymentMethod is string
+        && o.total is number && o.total >= 0
+        && o.status in ["pending", "preparing", "on_way", "delivered"];
+    }
+
+    function isValidNotification(n) {
+      return n.id is string
+        && n.titleAr is string && n.titleAr.size() <= 200
+        && n.titleEn is string && n.titleEn.size() <= 200
+        && n.bodyAr is string && n.bodyAr.size() <= 1000
+        && n.bodyEn is string && n.bodyEn.size() <= 1000
+        && n.type in ["status", "stock", "system"]
+        && n.read is bool;
+    }
+
+    // --- Rules for Products ---
+    match /products/{productId} {
+      allow read: if true; // Any site visitor can view the products
+
+      allow create: if isValidId(productId) 
+        && isValidProduct(incoming())
+        && (
+          // Seed rule: Allow seeding the default product IDs with default details
+          productId in ["prod-1", "prod-2", "prod-3", "prod-4", "prod-5", "prod-6", "prod-7", "prod-8"]
+          || (isSignedIn() && (incoming().supplierId == request.auth.uid || request.auth.uid == "admin-uid"))
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        // Allow supplier to update their own products, or any admin
+        && (existing().supplierId == request.auth.uid || request.auth.uid == "admin-uid" || (
+          // Allow customer to submit a review (only modifying ratings, reviews, reviewsCount)
+          incoming().diff(existing()).affectedKeys().hasOnly(['reviews', 'rating', 'reviewsCount'])
+        ));
+
+      allow delete: if isSignedIn()
+        && isValidId(productId)
+        && (existing().supplierId == request.auth.uid || request.auth.uid == "admin-uid");
+    }
+
+    // --- Rules for Orders ---
+    match /orders/{orderId} {
+      allow read: if isSignedIn(); // Requires signing in to view tracking or dashboard
+
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        // New order must start as pending unless created by admin or is the seeded order ORG-8492
+        && (incoming().status == "pending" || orderId == "ORG-8492" || request.auth.uid == "admin-uid");
+
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        // Protect status terminal state
+        && (existing().status != "delivered" || request.auth.uid == "admin-uid")
+        && (
+          // Admin can do anything
+          request.auth.uid == "admin-uid" ||
+          // Supplier can change status or tracking milestones
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trackingMilestones']) ||
+          // Customer rating their own order
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRated'])
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(orderId)
+        && request.auth.uid == "admin-uid";
+    }
+
+    // --- Rules for Notifications ---
+    match /notifications/{notificationId} {
+      allow read: if true; // Public announcements or user updates
+
+      allow create: if isValidId(notificationId)
+        && isValidNotification(incoming())
+        && (
+          // Seed rule: allow seeding the initial notify
+          notificationId == "notify-1"
+          || isSignedIn()
+        );
+
+      allow update: if isValidId(notificationId)
+        && isValidNotification(incoming())
+        && (incoming().diff(existing()).affectedKeys().hasOnly(['read'])); // Mark as read
+
+      allow delete: if isSignedIn()
+        && isValidId(notificationId)
+        && request.auth.uid == "admin-uid";
+    }
+  }
+}
